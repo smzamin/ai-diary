@@ -129,9 +129,9 @@ AI Voice Diary is a mobile and web application that allows users to record their
 - AsyncStorage for local storage
 
 ### AI Integration
-- Speech-to-Text: OpenAI Whisper API or Google Speech-to-Text
-- Text Processing: OpenAI GPT-4 or similar for formatting and summarization
-- Mood Analysis: Custom ML model or sentiment analysis API
+- Speech-to-Text: HuggingFace `Systran/faster-whisper-tiny.en` via internal AI backend
+- Text Processing: Google Gemini / OpenRouter for diary formatting and summarization
+- Mood Analysis: Custom rule-based or internal sentiment analysis logic
 
 ### Backend Requirements
 - PocketBase for user authentication, data storage, and real-time features
@@ -221,8 +221,8 @@ src/
 
 ### Authentication Security
 - **Token Management:** Secure JWT implementation with expiration
-- **Password Policies:** Strong password requirements, 2FA option
-- **Session Management:** Automatic logout on inactivity
+- **Password Policies:** PW not required, just send the magic link to loggedIn on his email.
+- **Session Management:** Session will stay 10 Days active after 10days inactivity user loggedOut and ask to send a magiclink on his email. Hanlding of tokens: accessToken  expire within 5min and from RefreshToken it will get a new accessToken. 
 
 ### Privacy Considerations
 - **Data Minimization:** Only collect necessary user data

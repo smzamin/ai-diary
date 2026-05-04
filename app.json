@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "AI Voice Diary",
+    "slug": "ai-diary",
+    "version": "1.0.0",
+    "platforms": ["ios", "android", "web"],
+    "sdkVersion": "53.0.0",
+    "orientation": "portrait",
+    "assetBundlePatterns": ["**/*"]
+  }
+}
