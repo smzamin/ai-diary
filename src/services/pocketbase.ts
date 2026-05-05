@@ -1,17 +1,81 @@
-import { Platform } from 'react-native';
-import PocketBase from 'pocketbase';
+import {Platform} from 'react-native'
+import PocketBase, {BaseAuthStore} from 'pocketbase'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 
-const emulatorHost = Platform.OS === 'android' ? 'http://10.0.2.2:8090' : 'http://127.0.0.1:8090';
-const env = (globalThis as any)?.process?.env as Record<string, string> | undefined;
-const POCKETBASE_URL = env?.POCKETBASE_URL ?? emulatorHost;
+class AsyncAuthStore extends BaseAuthStore {
+  private queue: Promise<void> = Promise.resolve()
+  private initPromise: Promise<void>
 
-export const pocketbase = new PocketBase(POCKETBASE_URL);
+  constructor() {
+    super()
+    this.initPromise = this.init()
+  }
+
+  private async init() {
+    try {
+      if (!AsyncStorage) {
+        this.initPromise = Promise.resolve()
+        return
+      }
+      const data = await AsyncStorage.getItem('pb_auth')
+      if (data) {
+        this.loadFromCookie(data)
+      }
+    } catch (e) {
+      console.error('AsyncAuthStore: Failed to load auth store:', e)
+    }
+  }
+
+  async wait() {
+    return this.initPromise
+  }
+
+  async save(token: string, model: any) {
+    super.save(token, model)
+    if (AsyncStorage) {
+      this.queue = this.queue.then(() => AsyncStorage.setItem('pb_auth', this.exportToCookie()))
+    }
+  }
+
+  async clear() {
+    super.clear()
+    if (AsyncStorage) {
+      this.queue = this.queue.then(() => AsyncStorage.removeItem('pb_auth'))
+    }
+  }
+}
+
+const emulatorHost = Platform.OS === 'android' ? 'http://10.0.2.2:8090' : 'http://127.0.0.1:8090'
+// In Expo, process.env might not be available, use a fallback
+const env = (globalThis as any)?.process?.env || {}
+const POCKETBASE_URL = env.POCKETBASE_URL ?? emulatorHost
+
+let pb
+try {
+  pb = new PocketBase(POCKETBASE_URL, new AsyncAuthStore())
+  pb.autoCancellation(false)
+} catch (e) {
+  console.error('PocketBase: Failed to create instance:', e)
+  // Fallback to in-memory store if AsyncAuthStore fails
+  pb = new PocketBase(POCKETBASE_URL)
+}
+export const pocketbase = pb
 
 export const authService = {
+  // Passwordless flow (OTP / Magic Link)
+  async requestOTP(email: string) {
+    return pocketbase.collection('users').requestOTP(email)
+  },
+
+  async signInWithOTP(otpId: string, code: string) {
+    const authData = await pocketbase.collection('users').authWithOTP(otpId, code)
+    return authData
+  },
+
+  // Legacy sign in for compatibility if needed
   async signIn(email: string, password: string) {
-    const authData = await pocketbase.collection('users').authWithPassword(email, password);
-    pocketbase.authStore.save(authData.token, authData.record);
-    return authData;
+    const authData = await pocketbase.collection('users').authWithPassword(email, password)
+    return authData
   },
 
   async signUp(email: string, password: string, name: string) {
@@ -19,53 +83,90 @@ export const authService = {
       email,
       password,
       passwordConfirm: password,
-      name,
-    });
+      name
+    })
+  },
+
+  async refresh() {
+    if (pocketbase.authStore.isValid) {
+      return pocketbase.collection('users').authRefresh()
+    }
   },
 
   logout() {
-    pocketbase.authStore.clear();
+    pocketbase.authStore.clear()
   },
 
   isAuthenticated() {
-    return pocketbase.authStore.isValid;
+    return pocketbase.authStore.isValid
   },
 
   getCurrentUser() {
-    return pocketbase.authStore.model;
+    return pocketbase.authStore.model
   },
-};
+
+  async deleteAccount(userId: string) {
+    return pocketbase.collection('users').delete(userId)
+  }
+}
 
 export const diaryService = {
-  listEntries(userId?: string) {
-    const filter = userId ? `user.id = "${userId}"` : undefined;
-    return pocketbase.collection('diary_entries').getFullList({ sort: '-created', filter });
+  async listEntries(userId?: string) {
+    const filter = userId ? `user = "${userId}"` : undefined
+    try {
+      const result = await pocketbase
+        .collection('diary_entries')
+        .getFullList({sort: '-created', filter, requestKey: null})
+      return result
+    } catch (error) {
+      console.error('diaryService.listEntries: error =', error)
+      throw error
+    }
   },
 
   getEntry(entryId: string) {
-    return pocketbase.collection('diary_entries').getOne(entryId);
+    return pocketbase.collection('diary_entries').getOne(entryId)
   },
 
   createEntry(data: Record<string, unknown>) {
-    return pocketbase.collection('diary_entries').create(data);
+    return pocketbase.collection('diary_entries').create(data)
   },
-};
 
-export const audioService = {
-  uploadAudio(entryId: string, uri: string) {
-    const fileName = uri.split('/').pop() || 'recording.m4a';
-    const formData = new FormData();
+  updateEntry(entryId: string, data: Record<string, unknown>) {
+    return pocketbase.collection('diary_entries').update(entryId, data)
+  },
 
-    formData.append('audio_recording', {
-      uri,
+  deleteEntry(entryId: string) {
+    return pocketbase.collection('diary_entries').delete(entryId)
+  }
+}
+
+export const pocketbaseAudioService = {
+  async uploadAudio(entryId: string, uri: string) {
+    const fileName = uri.split('/').pop() || 'recording.m4a'
+
+    // Ensure URI has file:// prefix for iOS/Android consistency
+    const uploadUri =
+      uri.startsWith('file://') || uri.startsWith('content://') ? uri : `file://${uri}`
+
+    const formData = new FormData()
+    formData.append('audio_file', {
+      uri: uploadUri,
       name: fileName,
-      type: 'audio/m4a',
-    } as any);
+      type: 'audio/m4a'
+    } as any)
 
-    return pocketbase.collection('diary_entries').update(entryId, formData);
-  },
-};
+    try {
+      const result = await pocketbase.collection('diary_entries').update(entryId, formData)
+      return result
+    } catch (error) {
+      console.error('pocketbaseAudioService: Upload failed:', error)
+      throw error
+    }
+  }
+}
 
-export function getFileUrl(record: Record<string, unknown>, fieldName: string) {
-  return pocketbase.getFileUrl(record, fieldName);
+export function getFileUrl(record: any, fieldName: string) {
+  if (!record || !record[fieldName]) return ''
+  return pocketbase.files.getURL(record, record[fieldName])
 }

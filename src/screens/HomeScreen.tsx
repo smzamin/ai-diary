@@ -1,143 +1,405 @@
-import { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, FlatList } from 'react-native';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { routes } from '../constants/routes';
-import { theme } from '../styles/theme';
-import { useAuth } from '../contexts/AuthContext';
-import { diaryService } from '../services/pocketbase';
+import {useState, useMemo} from 'react'
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+  TextInput,
+  ScrollView,
+  RefreshControl
+} from 'react-native'
+import {NativeStackScreenProps} from '@react-navigation/native-stack'
+import {routes} from '../constants/routes'
+import {SearchIcon} from '../components/Icons'
+import {theme as staticTheme} from '../styles/theme'
+import {useAuth} from '../contexts/AuthContext'
+import {useTheme} from '../contexts/ThemeContext'
+import {getFileUrl} from '../services/pocketbase'
+import ManageMoodsModal from '../components/ManageMoodsModal'
+import {useDeleteEntry, useDiaryEntries} from '../hooks/useDiary'
+import {useMoods} from '../hooks/useMoods'
+import {useDiaryStore} from '../store/useDiaryStore'
 
-type Props = NativeStackScreenProps<Record<string, object | undefined>, typeof routes.HOME>;
+type Props = NativeStackScreenProps<Record<string, object | undefined>, typeof routes.HOME>
 
 type DiaryEntry = {
-  id: string;
-  title?: string;
-  summary?: string;
-  created?: string;
-};
+  id: string
+  title?: string
+  summary?: string
+  created?: string
+  mood?: string
+}
 
-export default function HomeScreen({ navigation }: Props) {
-  const { user } = useAuth();
-  const [entries, setEntries] = useState<DiaryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const displayName = typeof user?.name === 'string' ? user.name : 'friend';
+export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
+  const {user} = useAuth()
+  const {theme} = useTheme()
+  const styles = createStyles(theme)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [activeMood, setActiveMood] = useState<string | null>(null)
+  const [isManageMoodsVisible, setIsManageMoodsVisible] = useState(false)
+  const displayName = typeof user?.name === 'string' ? user.name : 'friend'
 
-  useEffect(() => {
-    async function loadEntries() {
-      if (!user?.id) {
-        setEntries([]);
-        setLoading(false);
-        return;
-      }
+  const entries = useDiaryStore((state) => state.entries)
+  const {
+    isLoading: isEntriesLoading,
+    refetch: refetchEntries,
+    isRefetching: isEntriesRefetching
+  } = useDiaryEntries(user?.id as string)
 
-      setLoading(true);
-      try {
-        const data = await diaryService.listEntries(user.id as string);
-        setEntries(data as DiaryEntry[]);
-      } catch (error) {
-        setEntries([]);
-      } finally {
-        setLoading(false);
-      }
-    }
+  const {data: moods = [], isLoading: isMoodsLoading} = useMoods()
+  const deleteEntryMutation = useDeleteEntry()
 
-    loadEntries();
-  }, [user]);
+  const loading = isEntriesLoading || isMoodsLoading
+
+  const filteredEntries = useMemo(() => {
+    return entries.filter((entry) => {
+      const matchesSearch =
+        !searchQuery ||
+        entry.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        entry.summary?.toLowerCase().includes(searchQuery.toLowerCase())
+
+      const matchesMood =
+        !activeMood || (entry as any).mood?.toLowerCase() === activeMood.toLowerCase()
+
+      return matchesSearch && matchesMood
+    })
+  }, [entries, searchQuery, activeMood])
+
+  const moodNames = ['All', ...Array.from(new Set(moods.map((m) => m.name)))]
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Welcome back, {displayName}.</Text>
-      <Text style={styles.subtitle}>Record your day with a single tap and let AI write your diary.</Text>
-      <Pressable style={styles.card} onPress={() => navigation.navigate(routes.RECORD)}>
-        <Text style={styles.cardTitle}>Start a new voice entry</Text>
-        <Text style={styles.cardDescription}>Hold the record button, speak for 30 seconds or more, and watch the AI transform your day.</Text>
+      <View style={styles.header}>
+        <Text style={styles.welcomeText}>Welcome back,</Text>
+        <Text style={styles.title}>{displayName}.</Text>
+      </View>
+
+      <Pressable style={styles.mainCard} onPress={() => navigation.navigate(routes.RECORD)}>
+        <View style={styles.cardContent}>
+          <Text style={styles.cardTitle}>How was your day?</Text>
+          <Text style={styles.cardDescription}>
+            Speak your thoughts and let AI weave them into your story.
+          </Text>
+          <View style={styles.recordBadge}>
+            <Text style={styles.recordBadgeText}>Tap to Record</Text>
+          </View>
+        </View>
       </Pressable>
-      <Text style={styles.sectionHeading}>Recent entries</Text>
+
+      <View style={styles.searchSection}>
+        <View style={styles.searchBar}>
+          <SearchIcon size={20} color={theme.colors.muted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search your memories..."
+            placeholderTextColor={theme.colors.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.moodScroll}
+          contentContainerStyle={styles.moodScrollContent}
+        >
+          {moodNames.map((mood) => (
+            <Pressable
+              key={mood}
+              onPress={() => setActiveMood(mood === 'All' ? null : mood)}
+              style={[
+                styles.moodChip,
+                (activeMood === mood || (mood === 'All' && !activeMood)) && styles.activeMoodChip
+              ]}
+            >
+              <Text
+                style={[
+                  styles.moodChipText,
+                  (activeMood === mood || (mood === 'All' && !activeMood)) &&
+                    styles.activeMoodChipText
+                ]}
+              >
+                {mood}
+              </Text>
+            </Pressable>
+          ))}
+          <Pressable
+            style={[styles.moodChip, styles.manageMoodChip]}
+            onPress={() => setIsManageMoodsVisible(true)}
+          >
+            <Text style={styles.manageMoodChipText}>+ Add</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionHeading}>Recent Entries</Text>
+        <Pressable onPress={() => navigation.navigate(routes.TIMELINE)}>
+          <Text style={styles.seeAll}>See All</Text>
+        </Pressable>
+      </View>
+
       {loading ? (
-        <Text style={styles.loadingText}>Loading your entries…</Text>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator color={theme.colors.primary} />
+          <Text style={styles.loadingText}>Loading your story…</Text>
+        </View>
       ) : entries.length === 0 ? (
-        <Text style={styles.loadingText}>No entries yet. Record your first day now.</Text>
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyText}>No entries yet.</Text>
+          <Text style={styles.emptyHint}>Your journey starts with your first voice note.</Text>
+        </View>
       ) : (
         <FlatList
-          data={entries.slice(0, 3)}
+          data={filteredEntries.slice(0, 5)}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <Pressable style={styles.entryCard} onPress={() => navigation.navigate(routes.ENTRY, { entryId: item.id })}>
-              <Text style={styles.entryTitle}>{item.title || 'Untitled diary entry'}</Text>
-              <Text style={styles.entryText}>{item.summary || 'Tap to read the AI summary.'}</Text>
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isEntriesRefetching}
+              onRefresh={refetchEntries}
+              tintColor={theme.colors.primary}
+            />
+          }
+          renderItem={({item}) => (
+            <Pressable
+              style={styles.entryCard}
+              onPress={() => navigation.navigate(routes.ENTRY, {entryId: item.id})}
+              onLongPress={() => {
+                Alert.alert('Delete Entry', 'Do you want to delete this diary entry?', [
+                  {text: 'Cancel', style: 'cancel'},
+                  {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: () => {
+                      deleteEntryMutation.mutate(item.id, {
+                        onError: () => Alert.alert('Error', 'Could not delete entry.')
+                      })
+                    }
+                  }
+                ])
+              }}
+            >
+              <View style={styles.entryHeader}>
+                <Text style={styles.entryTitle} numberOfLines={1}>
+                  {item.title || 'Untitled moment'}
+                </Text>
+                <Text style={styles.entryDate}>{new Date(item.created!).toLocaleDateString()}</Text>
+              </View>
+              <Text style={styles.entryText} numberOfLines={2}>
+                {item.summary || 'Processing your voice entry...'}
+              </Text>
             </Pressable>
           )}
         />
       )}
+      {/* Manage Moods Modal */}
+      <ManageMoodsModal
+        visible={isManageMoodsVisible}
+        onClose={() => setIsManageMoodsVisible(false)}
+        moods={moods}
+      />
     </View>
-  );
+  )
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 24,
-    backgroundColor: theme.colors.background,
-  },
-  title: {
-    color: theme.colors.text,
-    fontSize: 30,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  subtitle: {
-    color: theme.colors.muted,
-    fontSize: 16,
-    marginBottom: 24,
-  },
-  card: {
-    backgroundColor: theme.colors.surface,
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  cardTitle: {
-    color: theme.colors.primary,
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  cardDescription: {
-    color: theme.colors.text,
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  sectionHeading: {
-    marginTop: 24,
-    marginBottom: 12,
-    color: theme.colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  loadingText: {
-    color: theme.colors.muted,
-    fontSize: 15,
-    marginTop: 8,
-  },
-  entryCard: {
-    marginBottom: 14,
-    padding: 18,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  entryTitle: {
-    color: theme.colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  entryText: {
-    color: theme.colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-});
+const createStyles = (theme: any) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingHorizontal: 24,
+      paddingTop: 60,
+      backgroundColor: theme.colors.background
+    },
+    header: {
+      marginBottom: 32
+    },
+    welcomeText: {
+      color: theme.colors.muted,
+      fontSize: 18,
+      fontWeight: '500'
+    },
+    title: {
+      color: theme.colors.text,
+      fontSize: 34,
+      fontWeight: '800',
+      letterSpacing: -0.5
+    },
+    mainCard: {
+      backgroundColor: theme.colors.primary,
+      padding: 28,
+      borderRadius: 32,
+      marginBottom: 32,
+      shadowColor: theme.colors.primary,
+      shadowOffset: {width: 0, height: 10},
+      shadowOpacity: 0.3,
+      shadowRadius: 20,
+      elevation: 8
+    },
+    cardContent: {
+      alignItems: 'flex-start'
+    },
+    cardTitle: {
+      color: '#FFF',
+      fontSize: 22,
+      fontWeight: '800',
+      marginBottom: 10
+    },
+    cardDescription: {
+      color: 'rgba(255,255,255,0.8)',
+      fontSize: 15,
+      lineHeight: 22,
+      marginBottom: 20
+    },
+    recordBadge: {
+      backgroundColor: 'rgba(255,255,255,0.2)',
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 12
+    },
+    recordBadgeText: {
+      color: '#FFF',
+      fontWeight: '700',
+      fontSize: 14
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16
+    },
+    sectionHeading: {
+      color: theme.colors.text,
+      fontSize: 20,
+      fontWeight: '800'
+    },
+    seeAll: {
+      color: theme.colors.primary,
+      fontSize: 14,
+      fontWeight: '700'
+    },
+    loadingContainer: {
+      paddingVertical: 40,
+      alignItems: 'center'
+    },
+    loadingText: {
+      color: theme.colors.muted,
+      fontSize: 15,
+      marginTop: 12
+    },
+    emptyContainer: {
+      paddingVertical: 60,
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderStyle: 'dashed'
+    },
+    emptyText: {
+      color: theme.colors.text,
+      fontSize: 16,
+      fontWeight: '700',
+      marginBottom: 4
+    },
+    emptyHint: {
+      color: theme.colors.muted,
+      fontSize: 14
+    },
+    entryCard: {
+      marginBottom: 16,
+      padding: 20,
+      backgroundColor: theme.colors.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      shadowColor: '#000',
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 2
+    },
+    entryHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8
+    },
+    entryTitle: {
+      color: theme.colors.text,
+      fontSize: 17,
+      fontWeight: '700',
+      flex: 1,
+      marginRight: 10
+    },
+    entryDate: {
+      color: theme.colors.muted,
+      fontSize: 12,
+      fontWeight: '600'
+    },
+    entryText: {
+      color: theme.colors.muted,
+      fontSize: 14,
+      lineHeight: 20
+    },
+    searchSection: {
+      marginBottom: 24
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderRadius: 16,
+      paddingHorizontal: 16,
+      height: 52,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      marginBottom: 16
+    },
+    searchInput: {
+      flex: 1,
+      marginLeft: 12,
+      color: theme.colors.text,
+      fontSize: 16,
+      paddingVertical: 0
+    },
+    moodScroll: {
+      marginHorizontal: -24
+    },
+    moodScrollContent: {
+      paddingHorizontal: 24
+    },
+    moodChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: theme.colors.surface,
+      marginRight: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    manageMoodChip: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary
+    },
+    activeMoodChip: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary
+    },
+    moodChipText: {
+      color: theme.colors.text,
+      fontSize: 14,
+      fontWeight: '600'
+    },
+    manageMoodChipText: {
+      color: '#FFF',
+      fontSize: 14,
+      fontWeight: '600'
+    },
+    activeMoodChipText: {
+      color: '#FFF'
+    }
+  })

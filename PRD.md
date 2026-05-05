@@ -11,6 +11,7 @@ AI Voice Diary is a mobile and web application that allows users to record their
 **Mission:** Provide users with an intuitive way to capture their days, gain self-awareness through AI insights, and share meaningful moments.
 
 **Key Value Propositions:**
+
 - Effortless voice-to-text journaling
 - AI-enhanced formatting and summarization
 - Mood tracking and visualization
@@ -115,11 +116,13 @@ AI Voice Diary is a mobile and web application that allows users to record their
 ## Technical Requirements
 
 ### Platform Support
+
 - **Mobile:** iOS 12+, Android API 21+
 - **Web:** Modern browsers with WebRTC support
 - **Framework:** React Native with Expo for cross-platform development
 
 ### Dependencies
+
 - React Native
 - Expo SDK
 - React Navigation
@@ -129,11 +132,13 @@ AI Voice Diary is a mobile and web application that allows users to record their
 - AsyncStorage for local storage
 
 ### AI Integration
+
 - Speech-to-Text: HuggingFace `Systran/faster-whisper-tiny.en` via internal AI backend
 - Text Processing: Google Gemini / OpenRouter for diary formatting and summarization
 - Mood Analysis: Custom rule-based or internal sentiment analysis logic
 
 ### Backend Requirements
+
 - PocketBase for user authentication, data storage, and real-time features
 - Secure API endpoints for AI processing
 - File storage for audio recordings (encrypted)
@@ -142,6 +147,7 @@ AI Voice Diary is a mobile and web application that allows users to record their
 ## Architecture
 
 ### Frontend Architecture
+
 ```
 src/
 ├── components/          # Shared UI components
@@ -157,6 +163,7 @@ src/
 ```
 
 ### Backend Architecture (PocketBase)
+
 - **Collections:**
   - Users: Authentication and profile data
   - DiaryEntries: Text content, metadata, mood scores
@@ -173,6 +180,7 @@ src/
 ## PocketBase Integration Plan
 
 ### Setup and Configuration
+
 1. **Install PocketBase:** Deploy PocketBase instance (self-hosted or cloud)
 2. **Database Schema Design:**
    - Users collection with auth fields
@@ -186,6 +194,7 @@ src/
    - Secure password policies
 
 ### Integration Steps
+
 1. **Client SDK Integration:**
    - Install PocketBase JavaScript SDK
    - Configure connection in React Native app
@@ -207,6 +216,7 @@ src/
    - Rate limiting and security measures
 
 ### Security Implementation
+
 - **Data Encryption:** End-to-end encryption for audio files
 - **API Security:** HTTPS, API key authentication, rate limiting
 - **User Data Protection:** GDPR compliance, data export/deletion
@@ -215,27 +225,32 @@ src/
 ## Security and Vulnerabilities
 
 ### Data Security
+
 - **Encryption:** AES-256 encryption for stored audio files
 - **Transmission:** TLS 1.3 for all data transfers
 - **Storage:** Secure cloud storage with access controls
 
 ### Authentication Security
+
 - **Token Management:** Secure JWT implementation with expiration
 - **Password Policies:** PW not required, just send the magic link to loggedIn on his email.
-- **Session Management:** Session will stay 10 Days active after 10days inactivity user loggedOut and ask to send a magiclink on his email. Hanlding of tokens: accessToken  expire within 5min and from RefreshToken it will get a new accessToken. 
+- **Session Management:** Session will stay 10 Days active after 10days inactivity user loggedOut and ask to send a magiclink on his email. Hanlding of tokens: accessToken expire within 5min and from RefreshToken it will get a new accessToken.
 
 ### Privacy Considerations
+
 - **Data Minimization:** Only collect necessary user data
 - **User Consent:** Clear privacy policy and data usage agreements
 - **Data Deletion:** Easy account deletion with complete data removal
 
 ### Vulnerability Mitigation
+
 - **Input Validation:** Sanitize all user inputs
 - **Dependency Updates:** Regular security updates for all libraries
 - **Code Review:** Security-focused code reviews
 - **Penetration Testing:** Regular security audits
 
 ### Compliance
+
 - **GDPR:** EU data protection compliance
 - **CCPA:** California privacy law compliance
 - **HIPAA:** If handling sensitive health data (mood tracking)
@@ -243,16 +258,19 @@ src/
 ## App Icons and Assets
 
 ### Icon Requirements
+
 - **iOS:** 1024x1024px PNG, various sizes for different devices
 - **Android:** Adaptive icons, various DPI support (mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi)
 - **Web:** Favicon in multiple sizes, PWA icons
 
 ### Design Guidelines
+
 - **Style:** Minimalist, calming design with voice/audio theme
 - **Colors:** Soft blues and greens for trust and calmness
 - **Typography:** Clean, readable fonts for diary content
 
 ### Asset Pipeline
+
 1. Design master icon in vector format (SVG)
 2. Generate platform-specific sizes automatically
 3. Optimize file sizes for performance
@@ -261,30 +279,35 @@ src/
 ## Development Plan
 
 ### Phase 1: Foundation (Weeks 1-4)
+
 - Set up React Native project with Expo
 - Implement basic navigation
 - Create shared component library
 - Set up PocketBase backend
 
 ### Phase 2: Core Features (Weeks 5-12)
+
 - Voice recording functionality
 - AI integration for transcription
 - Diary entry formatting and display
 - Basic mood tracking
 
 ### Phase 3: Advanced Features (Weeks 13-20)
+
 - Monthly timeline visualization
 - Social sharing features
 - Offline support
 - Push notifications
 
 ### Phase 4: Polish and Launch (Weeks 21-24)
+
 - UI/UX refinements
 - Security hardening
 - Performance optimization
 - Beta testing and bug fixes
 
 ### Phase 5: Post-Launch (Ongoing)
+
 - User feedback integration
 - Feature enhancements
 - Security updates
@@ -300,17 +323,20 @@ src/
 ## Success Metrics
 
 ### User Engagement
+
 - Daily active users (DAU)
 - Session duration
 - Recording frequency
 - Share rate on social media
 
 ### Business Metrics
+
 - User acquisition and retention
 - App store ratings and reviews
 - Conversion from free to premium (if applicable)
 
 ### Technical Metrics
+
 - App performance (load times, crash rates)
 - API response times
 - Data security compliance
@@ -318,16 +344,19 @@ src/
 ## Risks and Mitigations
 
 ### Technical Risks
+
 - AI API reliability: Implement fallback transcription methods
 - Cross-platform compatibility: Extensive device testing
 - Audio quality issues: Implement audio preprocessing
 
 ### Business Risks
+
 - Market competition: Focus on unique AI formatting feature
 - User privacy concerns: Transparent privacy policy and security measures
 - Viral adoption: Built-in sharing features and social proof
 
 ### Operational Risks
+
 - Development delays: Agile methodology with regular milestones
 - Security breaches: Regular security audits and penetration testing
 - Scalability issues: Cloud infrastructure with auto-scaling
@@ -335,3 +364,9 @@ src/
 ## Conclusion
 
 AI Voice Diary represents an innovative approach to digital journaling, combining the convenience of voice recording with AI-powered insights. By focusing on user experience, security, and viral potential, the app has strong potential for user adoption and engagement. The comprehensive technical foundation with PocketBase backend and React Native cross-platform support ensures scalability and maintainability.
+
+Always Use icons from these
+Use SVG icons on bottom navigation icons,
+https://www.flaticon.com/
+https://icons8.com/icons
+https://freeicons.io/
