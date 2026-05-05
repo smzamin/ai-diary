@@ -77,8 +77,8 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
     return entries.find((e) => e.created?.startsWith(today))
   }, [entries])
 
-  return (
-    <View style={styles.container}>
+  const renderHeader = () => (
+    <>
       <View style={styles.header}>
         <View>
           <Text style={styles.welcomeText}>Welcome back,</Text>
@@ -153,61 +153,72 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
           <Text style={styles.seeAll}>See All</Text>
         </Pressable>
       </View>
+    </>
+  )
 
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color={theme.colors.primary} />
-          <Text style={styles.loadingText}>Loading your story…</Text>
-        </View>
-      ) : entries.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No entries yet.</Text>
-          <Text style={styles.emptyHint}>Your journey starts with your first voice note.</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredEntries.slice(0, 5)}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isEntriesRefetching}
-              onRefresh={refetchEntries}
-              tintColor={theme.colors.primary}
-            />
-          }
-          renderItem={({item}) => (
-            <Pressable
-              style={styles.entryCard}
-              onPress={() => navigation.navigate(routes.ENTRY, {entryId: item.id})}
-              onLongPress={() => {
-                Alert.alert('Delete Entry', 'Do you want to delete this diary entry?', [
-                  {text: 'Cancel', style: 'cancel'},
-                  {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => {
-                      deleteEntryMutation.mutate(item.id, {
-                        onError: () => Alert.alert('Error', 'Could not delete entry.')
-                      })
-                    }
+  return (
+    <View style={styles.container}>
+      <FlatList
+        data={loading ? [] : filteredEntries.slice(0, 5)}
+        keyExtractor={(item) => item.id}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={renderHeader}
+        refreshControl={
+          <RefreshControl
+            refreshing={isEntriesRefetching}
+            onRefresh={refetchEntries}
+            tintColor={theme.colors.primary}
+          />
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator color={theme.colors.primary} />
+              <Text style={styles.loadingText}>Loading your story…</Text>
+            </View>
+          ) : entries.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No entries yet.</Text>
+              <Text style={styles.emptyHint}>Your journey starts with your first voice note.</Text>
+            </View>
+          ) : (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No matching entries found.</Text>
+            </View>
+          )
+        }
+        renderItem={({item}) => (
+          <Pressable
+            style={styles.entryCard}
+            onPress={() => navigation.navigate(routes.ENTRY, {entryId: item.id})}
+            onLongPress={() => {
+              Alert.alert('Delete Entry', 'Do you want to delete this diary entry?', [
+                {text: 'Cancel', style: 'cancel'},
+                {
+                  text: 'Delete',
+                  style: 'destructive',
+                  onPress: () => {
+                    deleteEntryMutation.mutate(item.id, {
+                      onError: () => Alert.alert('Error', 'Could not delete entry.')
+                    })
                   }
-                ])
-              }}
-            >
-              <View style={styles.entryHeader}>
-                <Text style={styles.entryTitle} numberOfLines={1}>
-                  {item.title || 'Untitled moment'}
-                </Text>
-                <Text style={styles.entryDate}>{new Date(item.created!).toLocaleDateString()}</Text>
-              </View>
-              <Text style={styles.entryText} numberOfLines={2}>
-                {item.summary || 'Processing your voice entry...'}
+                }
+              ])
+            }}
+          >
+            <View style={styles.entryHeader}>
+              <Text style={styles.entryTitle} numberOfLines={1}>
+                {item.title || 'Untitled moment'}
               </Text>
-            </Pressable>
-          )}
-        />
-      )}
+              <Text style={styles.entryDate}>{new Date(item.created!).toLocaleDateString()}</Text>
+            </View>
+            <Text style={styles.entryText} numberOfLines={2}>
+              {item.summary || 'Processing your voice entry...'}
+            </Text>
+          </Pressable>
+        )}
+      />
+
       {/* Manage Moods Modal */}
       <ManageMoodsModal
         visible={isManageMoodsVisible}
