@@ -6,6 +6,7 @@ import {
   Alert,
   Share,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import { useAuth } from "../contexts/AuthContext";
 import { authService, diaryService } from "../services/pocketbase";
@@ -229,7 +230,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contentContainer}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.headerSection}>
         <Text style={styles.header}>Settings</Text>
         <Text style={styles.description}>
@@ -351,16 +356,19 @@ export default function SettingsScreen() {
         </Pressable>
         <Text style={styles.version}>Version 1.0.0 (Production)</Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const createStyles = (theme: any) => StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  contentContainer: {
     paddingHorizontal: 24,
     paddingTop: 60,
-    backgroundColor: theme.colors.background,
+    paddingBottom: 40,
   },
   headerSection: {
     marginBottom: 32,
