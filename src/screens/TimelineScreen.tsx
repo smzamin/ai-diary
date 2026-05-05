@@ -85,6 +85,43 @@ export default function TimelineScreen({navigation}: any) {
     return {avg, count: monthEntries.length, highest, lowest}
   }, [entries, selectedMonth])
 
+  const insights = useMemo(() => {
+    if (stats.count < 3) return null
+
+    const monthEntries = entries.filter((e) => {
+      const d = new Date(e.created!)
+      return (
+        d.getMonth() === selectedMonth.getMonth() && d.getFullYear() === selectedMonth.getFullYear()
+      )
+    })
+
+    // Most frequent mood
+    const moodCounts: Record<string, number> = {}
+    monthEntries.forEach((e) => {
+      if (e.mood) moodCounts[e.mood] = (moodCounts[e.mood] || 0) + 1
+    })
+    const dominantMood = Object.entries(moodCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Unknown'
+
+    // Volatility (variance)
+    const variance =
+      monthEntries.reduce((sum, e) => sum + Math.pow((e.mood_score ?? 5) - stats.avg, 2), 0) /
+      stats.count
+    const isStable = variance < 1
+
+    // Simple prediction
+    const recentScores = monthEntries.slice(-5).map((e) => e.mood_score ?? 5)
+    const isImproving = recentScores[recentScores.length - 1] > recentScores[0]
+
+    return {
+      dominantMood,
+      isStable,
+      isImproving,
+      prediction: isImproving
+        ? 'Your mood is on an upward trend. Expect a positive week ahead!'
+        : 'You have been reflecting a lot lately. Taking some extra time for rest might be beneficial.'
+    }
+  }, [entries, selectedMonth, stats])
+
   // Calendar logic
   const calendarDays = useMemo(() => {
     const year = selectedMonth.getFullYear()
@@ -265,9 +302,9 @@ export default function TimelineScreen({navigation}: any) {
           {/* Graph Section */}
           <View style={styles.graphCard}>
             <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Emotional Flow</Text>
               <Text style={styles.cardSubtitle}>Last 10 entries</Text>
             </View>
+            
             {graphData ? (
               <View style={styles.graphContainer}>
                 <Svg height="100" width={width - 48}>
@@ -309,9 +346,52 @@ export default function TimelineScreen({navigation}: any) {
                 </Svg>
               </View>
             ) : (
-              <Text style={styles.insufficientText}>Keep recording to see your trend.</Text>
+              <Text style={styles.noDataText}>Record more entries to see your emotional flow.</Text>
             )}
           </View>
+
+          {/* AI Insights Section */}
+          {insights && (
+            <View style={styles.insightsCard}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>AI Insights</Text>
+                <View style={styles.aiBadge}>
+                  <Text style={styles.aiBadgeText}>BETA</Text>
+                </View>
+              </View>
+              
+              <View style={styles.insightItem}>
+                <View style={styles.insightIconContainer}>
+                  <Text style={styles.insightIcon}>✨</Text>
+                </View>
+                <View style={styles.insightContent}>
+                  <Text style={styles.insightLabel}>Dominant Vibe</Text>
+                  <Text style={styles.insightValue}>
+                    You've been feeling mostly <Text style={{color: theme.colors.primary, fontWeight: '700'}}>{insights.dominantMood}</Text> this month.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.insightItem}>
+                <View style={styles.insightIconContainer}>
+                  <Text style={styles.insightIcon}>📈</Text>
+                </View>
+                <View style={styles.insightContent}>
+                  <Text style={styles.insightLabel}>Mood Stability</Text>
+                  <Text style={styles.insightValue}>
+                    {insights.isStable 
+                      ? 'Your emotional patterns are very stable right now.' 
+                      : 'You are experiencing a wide range of emotions lately.'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.predictionBox}>
+                <Text style={styles.predictionTitle}>Mood Projection</Text>
+                <Text style={styles.predictionText}>{insights.prediction}</Text>
+              </View>
+            </View>
+          )}
 
           {/* Stats Grid */}
           <View style={styles.statsGrid}>
@@ -568,6 +648,82 @@ const createStyles = (theme: any) =>
       textTransform: 'uppercase'
     },
     insufficientText: {
+      color: theme.colors.muted,
+      textAlign: 'center',
+      fontStyle: 'italic',
+      paddingVertical: 20
+    },
+    insightsCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 24,
+      padding: 20,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    aiBadge: {
+      backgroundColor: theme.colors.primaryLight,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+      marginLeft: 8
+    },
+    aiBadgeText: {
+      color: theme.colors.primary,
+      fontSize: 9,
+      fontWeight: '800'
+    },
+    insightItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 16
+    },
+    insightIconContainer: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12
+    },
+    insightIcon: {
+      fontSize: 18
+    },
+    insightContent: {
+      flex: 1
+    },
+    insightLabel: {
+      fontSize: 11,
+      color: theme.colors.muted,
+      fontWeight: '600'
+    },
+    insightValue: {
+      fontSize: 13,
+      color: theme.colors.text,
+      lineHeight: 18
+    },
+    predictionBox: {
+      marginTop: 20,
+      padding: 16,
+      backgroundColor: theme.colors.background,
+      borderRadius: 16,
+      borderLeftWidth: 4,
+      borderLeftColor: theme.colors.primary
+    },
+    predictionTitle: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: theme.colors.primary,
+      marginBottom: 4
+    },
+    predictionText: {
+      fontSize: 12,
+      color: theme.colors.text,
+      lineHeight: 18,
+      fontStyle: 'italic'
+    },
+    noDataText: {
       color: theme.colors.muted,
       textAlign: 'center',
       fontStyle: 'italic',

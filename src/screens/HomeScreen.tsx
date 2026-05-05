@@ -22,6 +22,8 @@ import ManageMoodsModal from '../components/ManageMoodsModal'
 import {useDeleteEntry, useDiaryEntries} from '../hooks/useDiary'
 import {useMoods} from '../hooks/useMoods'
 import {useDiaryStore} from '../store/useDiaryStore'
+import TodayMoodBadge from '../components/TodayMoodBadge'
+import MonthlyOverviewCard from '../components/MonthlyOverviewCard'
 
 type Props = NativeStackScreenProps<Record<string, object | undefined>, typeof routes.HOME>
 
@@ -70,11 +72,19 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
 
   const moodNames = ['All', ...Array.from(new Set(moods.map((m) => m.name)))]
 
+  const todayEntry = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0]
+    return entries.find((e) => e.created?.startsWith(today))
+  }, [entries])
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.welcomeText}>Welcome back,</Text>
-        <Text style={styles.title}>{displayName}.</Text>
+        <View>
+          <Text style={styles.welcomeText}>Welcome back,</Text>
+          <Text style={styles.title}>{displayName}.</Text>
+        </View>
+        <TodayMoodBadge mood={todayEntry?.mood} score={todayEntry?.mood_score as any} />
       </View>
 
       <Pressable style={styles.mainCard} onPress={() => navigation.navigate(routes.RECORD)}>
@@ -88,6 +98,8 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
           </View>
         </View>
       </Pressable>
+      
+      <MonthlyOverviewCard entries={entries} />
 
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>

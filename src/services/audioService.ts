@@ -64,38 +64,61 @@ export const audioService = {
     }
   },
 
-  async startRecordingStream(onChunk: (uri: string) => void): Promise<{
+  async startRecordingStream(
+    onChunk: (uri: string) => void,
+    onLevel?: (level: number) => void
+  ): Promise<{
     stop: () => Promise<void>
   }> {
     let currentRecorder: AudioRecorder | null = null
     let isRecording = true
+    let levelInterval: ReturnType<typeof setInterval> | null = null
 
     const recordNextChunk = async () => {
       if (!isRecording) return
 
       try {
-        // If we have an active recorder, stop it first to free resources
         if (currentRecorder) {
           const recorderToStop = currentRecorder
-          currentRecorder = null // Prevent double-stopping
+          currentRecorder = null
           const result = await this.stopRecording(recorderToStop)
           if (result.uri) {
             onChunk(result.uri)
           }
         }
 
-        // Start a new recording
         if (isRecording) {
           currentRecorder = await this.startRecording()
+          // Re-setup polling for the new recorder
+          setupLevelPolling()
         }
       } catch (e) {
         console.error('Error in recordNextChunk:', e)
       }
     }
 
+    const setupLevelPolling = () => {
+      if (levelInterval) clearInterval(levelInterval)
+      if (!onLevel) return
+
+      levelInterval = setInterval(() => {
+        if (currentRecorder && isRecording) {
+          try {
+            const status = currentRecorder.getStatus()
+            if (status.metering !== undefined) {
+              onLevel(status.metering)
+            }
+          } catch (e) {
+            // Ignore status check errors during transitions
+          }
+        }
+      }, 100)
+    }
+
     // Initial start
     try {
       currentRecorder = await this.startRecording()
+      setupLevelPolling()
     } catch (e) {
       console.error('Initial recording start failed:', e)
       isRecording = false
@@ -109,6 +132,7 @@ export const audioService = {
         console.log('Stopping recording stream...')
         isRecording = false
         clearInterval(interval)
+        if (levelInterval) clearInterval(levelInterval)
         if (currentRecorder) {
           const result = await this.stopRecording(currentRecorder)
           if (result.uri) {

@@ -12,10 +12,14 @@ import {useTheme} from '../contexts/ThemeContext'
 import {Text, View, ActivityIndicator} from 'react-native'
 import {useAuth} from '../contexts/AuthContext'
 import {HomeIcon, MicIcon, TimelineIcon, SettingsIcon} from '../components/Icons'
+import OnboardingScreen from '../screens/OnboardingScreen'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import {useEffect, useState} from 'react'
 
 export type RootStackParamList = {
   Main: undefined
   [routes.ENTRY]: {entryId?: string; recordingUri?: string}
+  [routes.ONBOARDING]: undefined
 }
 
 const Tab = createBottomTabNavigator()
@@ -89,10 +93,26 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
-  const {user, loading} = useAuth()
+  const {user, loading: authLoading} = useAuth()
   const {theme} = useTheme()
+  const [onboardingLoading, setOnboardingLoading] = useState(true)
+  const [showOnboarding, setShowOnboarding] = useState(false)
 
-  if (loading) {
+  useEffect(() => {
+    const checkOnboarding = async () => {
+      try {
+        const value = await AsyncStorage.getItem('hasSeenOnboarding')
+        setShowOnboarding(value !== 'true')
+      } catch (e) {
+        setShowOnboarding(true)
+      } finally {
+        setOnboardingLoading(false)
+      }
+    }
+    checkOnboarding()
+  }, [])
+
+  if (authLoading || onboardingLoading) {
     return (
       <View
         style={{
@@ -113,12 +133,18 @@ export default function AppNavigator() {
 
   return (
     <Stack.Navigator
+      initialRouteName={showOnboarding ? (routes.ONBOARDING as any) : 'Main'}
       screenOptions={{
         headerStyle: {backgroundColor: theme.colors.background},
         headerTintColor: theme.colors.text,
         headerShadowVisible: false
       }}
     >
+      <Stack.Screen
+        name={routes.ONBOARDING}
+        component={OnboardingScreen}
+        options={{headerShown: false}}
+      />
       <Stack.Screen name="Main" component={MainTabs} options={{headerShown: false}} />
       <Stack.Screen
         name={routes.ENTRY}

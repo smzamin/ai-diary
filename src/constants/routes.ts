@@ -6,5 +6,6 @@ export const routes = {
   TIMELINE: 'Timeline',
   SETTINGS: 'Settings',
   SIGN_IN: 'SignIn',
-  SIGN_UP: 'SignUp'
+  SIGN_UP: 'SignUp',
+  ONBOARDING: 'Onboarding'
 } as const

@@ -27,6 +27,7 @@ export default function RecordScreen() {
   const [recording, setRecording] = useState(false)
   const [duration, setDuration] = useState(0)
   const [liveTranscript, setLiveTranscript] = useState('')
+  const [level, setLevel] = useState(-160)
   const [streamController, setStreamController] = useState<{stop: () => Promise<void>} | null>(null)
   const [wsController, setWsController] = useState<any>(null)
 
@@ -73,9 +74,14 @@ export default function RecordScreen() {
       setWsController(ws)
 
       // 2. Start streaming recording (chunks)
-      const controller = await audioService.startRecordingStream(async (uri) => {
-        await aiService.sendFileChunk(ws.ws, uri)
-      })
+      const controller = await audioService.startRecordingStream(
+        async (uri) => {
+          await aiService.sendFileChunk(ws.ws, uri)
+        },
+        (currentLevel) => {
+          setLevel(currentLevel)
+        }
+      )
       setStreamController(controller)
     } catch (error) {
       setRecording(false)
@@ -85,6 +91,7 @@ export default function RecordScreen() {
 
   async function stopRecording() {
     setRecording(false)
+    setLevel(-160)
 
     if (!streamController) {
       return
@@ -133,8 +140,9 @@ export default function RecordScreen() {
           {liveTranscript || (recording ? 'Listening...' : 'Transcript will appear here...')}
         </Text>
       </View>
-
-      <WaveformPlaceholder isRecording={recording} />
+      <View style={styles.mainContent}>
+        <WaveformPlaceholder isRecording={recording} level={level} />
+      </View>
       <Pressable
         style={[
           styles.recordButton,
