@@ -47,14 +47,16 @@ class SyncService {
     }
   }
 
-  async isOnline(): Promise<boolean> {
+  async isOnline(): Promise<any> {
     const state = await NetInfo.fetch()
     return state.isConnected && state.isInternetReachable !== false
   }
 
-  async processQueue(processCallback: (recording: QueuedRecording) => Promise<boolean>): Promise<void> {
+  async processQueue(
+    processCallback: (recording: QueuedRecording) => Promise<boolean>
+  ): Promise<void> {
     if (this.isProcessing) return
-    
+
     const online = await this.isOnline()
     if (!online) return
 
@@ -85,7 +87,7 @@ class SyncService {
 
   // Subscribe to network changes to automatically trigger sync
   initAutoSync(processCallback: (recording: QueuedRecording) => Promise<boolean>) {
-    return NetInfo.addEventListener(state => {
+    return NetInfo.addEventListener((state) => {
       if (state.isConnected && state.isInternetReachable !== false) {
         this.processQueue(processCallback)
       }

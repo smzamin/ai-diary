@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import {useEffect, useState} from 'react'
 
 export type RootStackParamList = {
-  Main: undefined
+  [routes.HOME_TAB]: undefined
   [routes.ENTRY]: {entryId?: string; recordingUri?: string}
   [routes.ONBOARDING]: undefined
 }
@@ -133,7 +133,7 @@ export default function AppNavigator() {
 
   return (
     <Stack.Navigator
-      initialRouteName={showOnboarding ? (routes.ONBOARDING as any) : 'Main'}
+      initialRouteName={showOnboarding ? (routes.ONBOARDING as any) : routes.HOME_TAB}
       screenOptions={{
         headerStyle: {backgroundColor: theme.colors.background},
         headerTintColor: theme.colors.text,
@@ -145,7 +145,7 @@ export default function AppNavigator() {
         component={OnboardingScreen}
         options={{headerShown: false}}
       />
-      <Stack.Screen name="Main" component={MainTabs} options={{headerShown: false}} />
+      <Stack.Screen name={routes.HOME_TAB} component={MainTabs} options={{headerShown: false}} />
       <Stack.Screen
         name={routes.ENTRY}
         component={EntryScreen}

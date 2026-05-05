@@ -7,9 +7,9 @@ import {
   Dimensions,
   Animated,
   Pressable,
-  SafeAreaView,
   Platform
 } from 'react-native'
+import {SafeAreaView} from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {useTheme} from '../contexts/ThemeContext'
 import {routes} from '../constants/routes'
@@ -101,9 +101,17 @@ export default function OnboardingScreen({navigation}: any) {
 
   const viewConfig = useRef({viewAreaCoveragePercentThreshold: 50}).current
 
+  const getItemLayout = (_: any, index: number) => ({
+    length: width,
+    offset: width * index,
+    index
+  })
+
   const scrollTo = async () => {
     if (currentIndex < slides.length - 1) {
-      slidesRef.current?.scrollToIndex({index: currentIndex + 1})
+      const nextIndex = currentIndex + 1
+      setCurrentIndex(nextIndex)
+      slidesRef.current?.scrollToIndex({index: nextIndex, animated: true})
     } else {
       const slide = slides[currentIndex]
       if (slide.onAction) {
@@ -145,6 +153,7 @@ export default function OnboardingScreen({navigation}: any) {
         onViewableItemsChanged={viewableItemsChanged}
         viewabilityConfig={viewConfig}
         ref={slidesRef}
+        getItemLayout={getItemLayout}
       />
 
       <View style={styles.footer}>
