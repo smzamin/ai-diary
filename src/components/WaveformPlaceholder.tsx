@@ -1,6 +1,6 @@
 import React, {useEffect, useRef} from 'react'
 import {View, Text, StyleSheet, Animated} from 'react-native'
-import {theme} from '../styles/theme'
+import {useTheme} from '../contexts/ThemeContext'
 
 interface WaveformPlaceholderProps {
   isRecording: boolean
@@ -8,32 +8,70 @@ interface WaveformPlaceholderProps {
 }
 
 export default function WaveformPlaceholder({isRecording, level = -160}: WaveformPlaceholderProps) {
+  const {theme} = useTheme()
+  const styles = createStyles(theme)
+
   // Normalize level to a scale of 0 to 1
   // -160 is silence, -30 is loud enough for max bar height
   const normalizedLevel = Math.max(0, Math.min(1, (level + 60) / 60))
   
-  const bars = useRef([...Array(12)].map(() => new Animated.Value(0))).current
+  // Create 15 bars for a richer wave aesthetic
+  const barsCount = 15
+  const bars = useRef(Array.from({length: barsCount}, () => new Animated.Value(12))).current
 
   useEffect(() => {
-    if (isRecording) {
-      // Randomly animate bars based on level
-      bars.forEach((bar, index) => {
-        const targetHeight = 10 + normalizedLevel * (Math.random() * 40 + 20)
-        Animated.spring(bar, {
+    let isMounted = true
+
+    const animateBar = (bar: Animated.Value, index: number) => {
+      if (!isRecording || !isMounted) return
+
+      // Dynamic heights with staggering:
+      // Minimum height of 10, max height of 60.
+      const baseHeight = 10
+      const extraHeightRange = 35 + normalizedLevel * 15
+      const targetHeight = baseHeight + (Math.random() * extraHeightRange)
+
+      Animated.sequence([
+        Animated.timing(bar, {
           toValue: targetHeight,
-          useNativeDriver: false,
-          tension: 40,
-          friction: 4
-        }).start()
+          duration: 180 + Math.random() * 120,
+          useNativeDriver: false
+        }),
+        Animated.timing(bar, {
+          toValue: 8 + Math.random() * 8,
+          duration: 180 + Math.random() * 120,
+          useNativeDriver: false
+        })
+      ]).start(() => {
+        if (isRecording && isMounted) {
+          animateBar(bar, index)
+        }
+      })
+    }
+
+    if (isRecording) {
+      bars.forEach((bar, index) => {
+        // Stagger the initial animation starts for a beautiful progressive wave effect
+        setTimeout(() => {
+          animateBar(bar, index)
+        }, index * 45)
       })
     } else {
-      // Reset bars
+      // Cleanly stop any running loop and spring smoothly back to rest state
       bars.forEach((bar) => {
+        bar.stopAnimation()
         Animated.spring(bar, {
           toValue: 12,
-          useNativeDriver: false
+          useNativeDriver: false,
+          tension: 100,
+          friction: 12
         }).start()
       })
+    }
+
+    return () => {
+      isMounted = false
+      bars.forEach((bar) => bar.stopAnimation())
     }
   }, [isRecording, normalizedLevel])
 
@@ -51,36 +89,41 @@ export default function WaveformPlaceholder({isRecording, level = -160}: Wavefor
   )
 }
 
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    alignItems: 'center',
-    padding: 24,
-    borderRadius: 32,
-    backgroundColor: theme.colors.surface,
-    marginBottom: 32,
-    shadowColor: theme.colors.primary,
-    shadowOffset: {width: 0, height: 8},
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 2
-  },
-  label: {
-    color: theme.colors.muted,
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: 20
-  },
-  waveform: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    height: 60
-  },
-  bar: {
-    width: 8,
-    backgroundColor: theme.colors.primary,
-    borderRadius: 4
-  }
-})
+const createStyles = (theme: any) =>
+  StyleSheet.create({
+    container: {
+      width: '100%',
+      alignItems: 'center',
+      padding: 24,
+      borderRadius: 32,
+      backgroundColor: theme.colors.surface,
+      marginBottom: 32,
+      shadowColor: theme.colors.primary,
+      shadowOffset: {width: 0, height: 8},
+      shadowOpacity: 0.05,
+      shadowRadius: 16,
+      elevation: 2,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    label: {
+      color: theme.colors.muted,
+      fontSize: 14,
+      fontWeight: '600',
+      marginBottom: 20,
+      letterSpacing: 0.5
+    },
+    waveform: {
+      width: '100%',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      height: 80, // Expanded vertical bounding box to avoid overflow truncation
+      paddingHorizontal: 8
+    },
+    bar: {
+      width: 6, // Slightly thinner width for a sleeker high-fidelity style
+      backgroundColor: theme.colors.primary,
+      borderRadius: 3
+    }
+  })
