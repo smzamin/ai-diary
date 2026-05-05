@@ -22,6 +22,7 @@ import {aiService} from '../services/aiService'
 import {TrashIcon, EditIcon, CheckIcon, ShareIcon} from '../components/Icons'
 import {useDiaryEntry, useUpdateEntry, useDeleteEntry, useCreateEntry} from '../hooks/useDiary'
 import {useQueryClient} from '@tanstack/react-query'
+import {syncService} from '../services/syncService'
 
 type RootStackParamList = {
   [routes.HOME]: undefined
@@ -130,12 +131,25 @@ export default function EntryScreen({route, navigation}: Props) {
         setIsProcessing(false)
       } catch (err: any) {
         console.error('EntryScreen Pipeline Error:', err)
-        setError(err.message || 'An error occurred during processing.')
+        const isOnline = await syncService.isOnline()
+        
+        if (!isOnline && uri) {
+          await syncService.addToQueue(uri)
+          setError('You are offline. Your recording has been saved locally and will be uploaded when you reconnect.')
+          setLocalEntry({
+            title: 'Offline Recording',
+            content: 'Audio saved securely on your device.',
+            summary: 'Pending sync...'
+          })
+        } else {
+          setError(err.message || 'An error occurred during processing.')
+        }
         setIsProcessing(false)
       }
     }
 
     if (recordingUri || initialContent) {
+
       startNewEntryPipeline(recordingUri, initialContent)
     }
   }, [recordingUri, initialContent, user?.id])

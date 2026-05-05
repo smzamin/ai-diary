@@ -13,8 +13,9 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {useTheme} from '../contexts/ThemeContext'
 import {routes} from '../constants/routes'
-import {MicIcon, TimelineIcon, ShareIcon, CheckIcon} from '../components/Icons'
+import {MicIcon, TimelineIcon, ShareIcon, CheckIcon, BellIcon} from '../components/Icons'
 import {audioService} from '../services/audioService'
+import * as Notifications from 'expo-notifications'
 
 const {width, height} = Dimensions.get('window')
 
@@ -59,6 +60,30 @@ export default function OnboardingScreen({navigation}: any) {
     },
     {
       id: '4',
+      title: 'Daily Reminders',
+      description: 'Consistency is key. Allow notifications to get a gentle reminder to reflect on your day.',
+      Icon: BellIcon,
+      actionLabel: 'Enable Notifications',
+      onAction: async () => {
+        const { status } = await Notifications.requestPermissionsAsync()
+        if (status === 'granted') {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: "Time to reflect ✍️",
+              body: "How was your day? Take a minute to record a voice entry in your diary.",
+            },
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DAILY,
+              hour: 20,
+              minute: 0,
+            },
+          })
+          await AsyncStorage.setItem('@reminders_enabled', 'true')
+        }
+      }
+    },
+    {
+      id: '5',
       title: 'Ready to start?',
       description: 'Begin your journey of self-reflection today. Share your moments or keep them private.',
       Icon: CheckIcon,

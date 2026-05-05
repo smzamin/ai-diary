@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState, useCallback} from 'react'
+import {useEffect, useMemo, useState, useCallback, useRef} from 'react'
 import {
   View,
   Text,
@@ -15,6 +15,9 @@ import Svg, {Polyline, Circle, Line} from 'react-native-svg'
 import {useAuth} from '../contexts/AuthContext'
 import {useTheme} from '../contexts/ThemeContext'
 import {useDiaryEntries, useDeleteEntry} from '../hooks/useDiary'
+import * as Sharing from 'expo-sharing'
+import ViewShot from 'react-native-view-shot'
+import InstagramStoryTemplate from '../components/InstagramStoryTemplate'
 
 function formatDate(dateString?: string) {
   if (!dateString) return 'Unknown date'
@@ -51,6 +54,7 @@ export default function TimelineScreen({navigation}: any) {
   const styles = useMemo(() => createStyles(theme), [theme])
   const moodColor = useMemo(() => createMoodColor(theme), [theme])
   const [selectedMonth, setSelectedMonth] = useState(new Date())
+  const viewShotRef = useRef<ViewShot>(null)
 
   const {
     data: rawEntries = [],
@@ -178,21 +182,34 @@ export default function TimelineScreen({navigation}: any) {
       return
     }
 
-    const reflectionText = `✨ My Monthly Reflection\n\nThis month, I shared ${stats.count} moments. My energy has been ${stats.avg >= 7 ? 'vibrant and uplifting' : stats.avg >= 4 ? 'steady and balanced' : 'deeply reflective'}.\n\nShared via AI Voice Diary`
-
     try {
-      await Share.share({
-        message: reflectionText
-      })
+      if (viewShotRef.current?.capture) {
+        const uri = await viewShotRef.current.capture()
+        await Sharing.shareAsync(uri, {
+          dialogTitle: 'Share your Monthly Reflection',
+          mimeType: 'image/jpeg'
+        })
+      } else {
+        // Fallback to text
+        const reflectionText = `✨ My Monthly Reflection\n\nThis month, I shared ${stats.count} moments. My energy has been ${stats.avg >= 7 ? 'vibrant and uplifting' : stats.avg >= 4 ? 'steady and balanced' : 'deeply reflective'}.\n\nShared via AI Voice Diary`
+        await Share.share({message: reflectionText})
+      }
     } catch (error: any) {
       Alert.alert('Error sharing', error.message)
     }
   }
 
-  const deleteEntryMutation = useDeleteEntry()
-
   return (
-    <ScrollView
+    <>
+      <InstagramStoryTemplate 
+        ref={viewShotRef}
+        theme={theme}
+        stats={stats}
+        month={selectedMonth.toLocaleString('default', {month: 'long'})}
+        dominantMood={insights?.dominantMood || 'Unknown'}
+      />
+      <ScrollView
+
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
       showsVerticalScrollIndicator={false}
@@ -478,7 +495,8 @@ export default function TimelineScreen({navigation}: any) {
           </View>
         </>
       )}
-    </ScrollView>
+      </ScrollView>
+    </>
   )
 }
 
