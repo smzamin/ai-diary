@@ -366,6 +366,7 @@ export default function EntryScreen({route, navigation}: Props) {
   return (
     <View style={styles.container}>
       <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={styles.contentContainer}
         keyboardShouldPersistTaps="handled"
       >
@@ -606,9 +607,13 @@ const createStyles = (theme: any) =>
       fontSize: 16,
       fontWeight: '600'
     },
+    scrollView: {
+      flex: 1
+    },
     contentContainer: {
-      padding: 24,
-      paddingBottom: 24
+      paddingHorizontal: 24,
+      paddingTop: 24,
+      paddingBottom: 120
     },
     loadingContainer: {
       flex: 1,
