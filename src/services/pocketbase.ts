@@ -110,6 +110,14 @@ export const authService = {
   }
 }
 
+export interface Category {
+  id: string
+  name: string
+  user: string
+  created: string
+  updated: string
+}
+
 export const diaryService = {
   async listEntries(userId?: string) {
     const filter = userId ? `user = "${userId}"` : undefined
@@ -138,6 +146,42 @@ export const diaryService = {
 
   deleteEntry(entryId: string) {
     return pocketbase.collection('diary_entries').delete(entryId)
+  }
+}
+
+export const categoriesService = {
+  async getCategories() {
+    try {
+      const result = await pocketbase
+        .collection('categories')
+        .getFullList<Category>({sort: 'name', requestKey: null})
+      return result
+    } catch (error) {
+      console.error('categoriesService.getCategories: error =', error)
+      throw error
+    }
+  },
+
+  async createCategory(name: string, userId: string) {
+    try {
+      const result = await pocketbase.collection('categories').create({
+        name,
+        user: userId
+      })
+      return result
+    } catch (error) {
+      console.error('categoriesService.createCategory: error =', error)
+      throw error
+    }
+  },
+
+  async deleteCategory(categoryId: string) {
+    try {
+      return await pocketbase.collection('categories').delete(categoryId)
+    } catch (error) {
+      console.error('categoriesService.deleteCategory: error =', error)
+      throw error
+    }
   }
 }
 

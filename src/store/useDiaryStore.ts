@@ -13,6 +13,13 @@ export type DiaryEntry = {
   created: string
   updated: string
   audio_file?: string
+  category?: string
+  expand?: {
+    category?: {
+      id: string
+      name: string
+    }
+  }
 }
 
 interface DiaryState {

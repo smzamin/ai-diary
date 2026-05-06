@@ -18,6 +18,7 @@ import {useDiaryEntries, useDeleteEntry} from '../hooks/useDiary'
 import * as Sharing from 'expo-sharing'
 import ViewShot from 'react-native-view-shot'
 import InstagramStoryTemplate from '../components/InstagramStoryTemplate'
+import {useCategories} from '../hooks/useCategories'
 
 function formatDate(dateString?: string) {
   if (!dateString) return 'Unknown date'
@@ -54,20 +55,29 @@ export default function TimelineScreen({navigation}: any) {
   const styles = useMemo(() => createStyles(theme), [theme])
   const moodColor = useMemo(() => createMoodColor(theme), [theme])
   const [selectedMonth, setSelectedMonth] = useState(new Date())
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
   const viewShotRef = useRef<ViewShot>(null)
 
   const {
     data: rawEntries = [],
-    isLoading: loading,
+    isLoading: isEntriesLoading,
     refetch: refetchTimeline,
     isRefetching
   } = useDiaryEntries(user?.id as string)
 
+  const {data: categories = [], isLoading: isCategoriesLoading} = useCategories()
+  const loading = isEntriesLoading || isCategoriesLoading
+  const deleteEntryMutation = useDeleteEntry()
+
   const entries = useMemo(() => {
-    return (rawEntries as TimelineEntry[]).sort(
+    let list = (rawEntries as TimelineEntry[])
+    if (activeCategoryId) {
+      list = list.filter((e: any) => e.category === activeCategoryId)
+    }
+    return list.sort(
       (a, b) => new Date(a.created!).getTime() - new Date(b.created!).getTime()
     )
-  }, [rawEntries])
+  }, [rawEntries, activeCategoryId])
 
   const stats = useMemo(() => {
     if (entries.length === 0) return {avg: 0, trend: 'stable', count: 0, highest: 0, lowest: 0}
@@ -258,6 +268,51 @@ export default function TimelineScreen({navigation}: any) {
           <Text style={styles.avgLabel}>SCORE</Text>
         </View>
       </View>
+
+      {/* Category Horizontal Filter Pills */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.categoryScroll}
+        contentContainerStyle={styles.categoryScrollContent}
+      >
+        <Pressable
+          onPress={() => setActiveCategoryId(null)}
+          style={[
+            styles.categoryChip,
+            !activeCategoryId && styles.activeCategoryChip
+          ]}
+        >
+          <Text
+            style={[
+              styles.categoryChipText,
+              !activeCategoryId && styles.activeCategoryChipText
+            ]}
+          >
+            All Categories
+          </Text>
+        </Pressable>
+
+        {categories.map((cat: any) => (
+          <Pressable
+            key={cat.id}
+            onPress={() => setActiveCategoryId(cat.id)}
+            style={[
+              styles.categoryChip,
+              activeCategoryId === cat.id && styles.activeCategoryChip
+            ]}
+          >
+            <Text
+              style={[
+                styles.categoryChipText,
+                activeCategoryId === cat.id && styles.activeCategoryChipText
+              ]}
+            >
+              {cat.name}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
 
       {loading ? (
         <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loading} />
@@ -839,5 +894,34 @@ const createStyles = (theme: any) =>
       color: theme.colors.muted,
       fontSize: 12,
       lineHeight: 16
+    },
+    categoryScroll: {
+      marginHorizontal: -24,
+      marginTop: 8,
+      marginBottom: 16
+    },
+    categoryScrollContent: {
+      paddingHorizontal: 24
+    },
+    categoryChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: theme.colors.surface,
+      marginRight: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    activeCategoryChip: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary
+    },
+    categoryChipText: {
+      color: theme.colors.text,
+      fontSize: 14,
+      fontWeight: '600'
+    },
+    activeCategoryChipText: {
+      color: '#FFF'
     }
   })

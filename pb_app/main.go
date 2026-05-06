@@ -48,7 +48,10 @@ func main() {
 
 	fmt.Println("Registering OnServe hook...")
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		// Bootstrap collection
+		if err := bootstrapCategoriesCollection(app); err != nil {
+			log.Printf("Error bootstrapping categories collection: %v", err)
+		}
+
 		if err := bootstrapCollection(app); err != nil {
 			log.Printf("Error bootstrapping collection: %v", err)
 		}
@@ -156,14 +159,23 @@ func bootstrapCollection(app *pocketbase.PocketBase) error {
 		Name: "personal_notes",
 	})
 
-	// Ensure system fields exist for sorting
-	ensureField("created", &core.AutodateField{Name: "created", OnCreate: true})
-	ensureField("updated", &core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true})
-
 	ensureField("audio_file", &core.FileField{
 		Name:      "audio_file",
 		MaxSelect: 1,
 		MaxSize:   52428800, // 50MB
+	})
+
+	categoriesCol, err := app.FindCollectionByNameOrId("categories")
+	categoriesId := "pbc_3292755704" // fallback default
+	if err == nil {
+		categoriesId = categoriesCol.Id
+	}
+
+	ensureField("category", &core.RelationField{
+		Name:         "category",
+		CollectionId: categoriesId,
+		MaxSelect:    1,
+		Required:     false,
 	})
 
 	fmt.Printf("Saving diary_entries collection...\n")
@@ -209,17 +221,6 @@ func bootstrapMoodsCollection(app *pocketbase.PocketBase) error {
 		CascadeDelete: true,
 	})
 
-	ensureField("created", &core.AutodateField{
-		Name:     "created",
-		OnCreate: true,
-	})
-
-	ensureField("updated", &core.AutodateField{
-		Name:     "updated",
-		OnCreate: true,
-		OnUpdate: true,
-	})
-
 	fmt.Printf("Saving moods collection...\n")
 	if err := app.Save(collection); err != nil {
 		fmt.Printf("Failed to save moods collection: %v\n", err)
@@ -236,6 +237,64 @@ func bootstrapMoodsCollection(app *pocketbase.PocketBase) error {
 			record.Set("name", name)
 			record.Set("user", "")
 			app.Save(record)
+		}
+	}
+
+	return nil
+}
+
+func bootstrapCategoriesCollection(app *pocketbase.PocketBase) error {
+	collection, err := app.FindCollectionByNameOrId("categories")
+	if err != nil {
+		collection = core.NewBaseCollection("categories")
+	}
+
+	collection.Name = "categories"
+	collection.Type = core.CollectionTypeBase
+	collection.ListRule = ptr("user = '' || user = @request.auth.id")
+	collection.ViewRule = ptr("user = '' || user = @request.auth.id")
+	collection.CreateRule = ptr("user = @request.auth.id")
+	collection.UpdateRule = ptr("user = @request.auth.id")
+	collection.DeleteRule = ptr("user = @request.auth.id")
+
+	ensureField := func(name string, field core.Field) {
+		if f := collection.Fields.GetByName(name); f == nil {
+			collection.Fields.Add(field)
+		}
+	}
+
+	fmt.Printf("Bootstrapping categories collection...\n")
+	ensureField("name", &core.TextField{
+		Name:     "name",
+		Required: true,
+	})
+
+	ensureField("user", &core.RelationField{
+		Name:          "user",
+		CollectionId:  "_pb_users_auth_",
+		MaxSelect:     1,
+		Required:      false,
+		CascadeDelete: true,
+	})
+
+	fmt.Printf("Saving categories collection...\n")
+	if err := app.Save(collection); err != nil {
+		fmt.Printf("Failed to save categories collection: %v\n", err)
+		return err
+	}
+	fmt.Printf("Categories collection saved successfully.\n")
+
+	// Seed predefined categories
+	predefined := []string{"Personal", "Work", "Ideas", "Health", "Gratitude", "Reflections"}
+	for _, name := range predefined {
+		record, _ := app.FindFirstRecordByFilter("categories", "name={:name} && user=''", dbx.Params{"name": name})
+		if record == nil {
+			record = core.NewRecord(collection)
+			record.Set("name", name)
+			record.Set("user", "")
+			if err := app.Save(record); err != nil {
+				fmt.Printf("Failed to seed category %s: %v\n", name, err)
+			}
 		}
 	}
 

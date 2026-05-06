@@ -175,6 +175,11 @@ const createStyles = (theme: any) =>
       padding: 24,
       backgroundColor: theme.colors.background
     },
+    mainContent: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center'
+    },
     header: {
       fontSize: 24,
       fontWeight: '700',

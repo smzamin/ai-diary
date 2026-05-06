@@ -24,6 +24,7 @@ import {useMoods} from '../hooks/useMoods'
 import {useDiaryStore} from '../store/useDiaryStore'
 import TodayMoodBadge from '../components/TodayMoodBadge'
 import MonthlyOverviewCard from '../components/MonthlyOverviewCard'
+import {useCategories} from '../hooks/useCategories'
 
 type Props = NativeStackScreenProps<Record<string, object | undefined>, typeof routes.HOME>
 
@@ -41,6 +42,7 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
   const styles = createStyles(theme)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeMood, setActiveMood] = useState<string | null>(null)
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
   const [isManageMoodsVisible, setIsManageMoodsVisible] = useState(false)
   const displayName = typeof user?.name === 'string' ? user.name : 'friend'
 
@@ -52,9 +54,10 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
   } = useDiaryEntries(user?.id as string)
 
   const {data: moods = [], isLoading: isMoodsLoading} = useMoods()
+  const {data: categories = [], isLoading: isCategoriesLoading} = useCategories()
   const deleteEntryMutation = useDeleteEntry()
 
-  const loading = isEntriesLoading || isMoodsLoading
+  const loading = isEntriesLoading || isMoodsLoading || isCategoriesLoading
 
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
@@ -66,9 +69,12 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
       const matchesMood =
         !activeMood || (entry as any).mood?.toLowerCase() === activeMood.toLowerCase()
 
-      return matchesSearch && matchesMood
+      const matchesCategory =
+        !activeCategoryId || (entry as any).category === activeCategoryId
+
+      return matchesSearch && matchesMood && matchesCategory
     })
-  }, [entries, searchQuery, activeMood])
+  }, [entries, searchQuery, activeMood, activeCategoryId])
 
   const moodNames = ['All', ...Array.from(new Set(moods.map((m) => m.name)))]
 
@@ -144,6 +150,51 @@ export default function HomeScreen({navigation}: NativeStackScreenProps<any>) {
           >
             <Text style={styles.manageMoodChipText}>+ Add</Text>
           </Pressable>
+        </ScrollView>
+
+        {/* Categories scroll filter */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoryScroll}
+          contentContainerStyle={styles.categoryScrollContent}
+        >
+          <Pressable
+            onPress={() => setActiveCategoryId(null)}
+            style={[
+              styles.categoryChip,
+              !activeCategoryId && styles.activeCategoryChip
+            ]}
+          >
+            <Text
+              style={[
+                styles.categoryChipText,
+                !activeCategoryId && styles.activeCategoryChipText
+              ]}
+            >
+              All Categories
+            </Text>
+          </Pressable>
+
+          {categories.map((cat: any) => (
+            <Pressable
+              key={cat.id}
+              onPress={() => setActiveCategoryId(cat.id)}
+              style={[
+                styles.categoryChip,
+                activeCategoryId === cat.id && styles.activeCategoryChip
+              ]}
+            >
+              <Text
+                style={[
+                  styles.categoryChipText,
+                  activeCategoryId === cat.id && styles.activeCategoryChipText
+                ]}
+              >
+                {cat.name}
+              </Text>
+            </Pressable>
+          ))}
         </ScrollView>
       </View>
 
@@ -423,6 +474,34 @@ const createStyles = (theme: any) =>
       fontWeight: '600'
     },
     activeMoodChipText: {
+      color: '#FFF'
+    },
+    categoryScroll: {
+      marginHorizontal: -24,
+      marginTop: 12
+    },
+    categoryScrollContent: {
+      paddingHorizontal: 24
+    },
+    categoryChip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: theme.colors.surface,
+      marginRight: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    activeCategoryChip: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary
+    },
+    categoryChipText: {
+      color: theme.colors.text,
+      fontSize: 14,
+      fontWeight: '600'
+    },
+    activeCategoryChipText: {
       color: '#FFF'
     }
   })

@@ -12,8 +12,6 @@ import {
 } from 'react-native'
 import {useAudioPlayer, useAudioPlayerStatus} from 'expo-audio'
 import {NativeStackScreenProps} from '@react-navigation/native-stack'
-import * as Print from 'expo-print'
-import * as Sharing from 'expo-sharing'
 import {routes} from '../constants/routes'
 import {useAuth} from '../contexts/AuthContext'
 import {useTheme} from '../contexts/ThemeContext'
@@ -23,6 +21,9 @@ import {TrashIcon, EditIcon, CheckIcon, ShareIcon} from '../components/Icons'
 import {useDiaryEntry, useUpdateEntry, useDeleteEntry, useCreateEntry} from '../hooks/useDiary'
 import {useQueryClient} from '@tanstack/react-query'
 import {syncService} from '../services/syncService'
+import {useCategories} from '../hooks/useCategories'
+import ManageCategoriesModal from '../components/ManageCategoriesModal'
+import ShareStoryButton from '../components/ShareStoryButton'
 
 type RootStackParamList = {
   [routes.HOME]: undefined
@@ -60,12 +61,17 @@ export default function EntryScreen({route, navigation}: Props) {
   const [editedMood, setEditedMood] = useState('')
   const [editedSentiment, setEditedSentiment] = useState('')
   const [editedNotes, setEditedNotes] = useState('')
+  const [selectedCategoryId, setSelectedCategoryId] = useState('')
+  const [categoriesModalVisible, setCategoriesModalVisible] = useState(false)
+
+  const {data: categories = []} = useCategories()
 
   useEffect(() => {
     if (remoteEntry) {
       setEditedMood(remoteEntry.mood || '')
       setEditedSentiment(remoteEntry.sentiment || '')
       setEditedNotes(remoteEntry.personal_notes || '')
+      setSelectedCategoryId(remoteEntry.category || '')
     }
   }, [remoteEntry])
 
@@ -127,6 +133,7 @@ export default function EntryScreen({route, navigation}: Props) {
         setEditedMood(finalEntry.mood || '')
         setEditedSentiment(finalEntry.sentiment || '')
         setEditedNotes(finalEntry.personal_notes || '')
+        setSelectedCategoryId(finalEntry.category || '')
 
         setIsProcessing(false)
       } catch (err: any) {
@@ -235,7 +242,8 @@ export default function EntryScreen({route, navigation}: Props) {
         data: {
           mood: editedMood,
           sentiment: editedSentiment,
-          personal_notes: editedNotes
+          personal_notes: editedNotes,
+          category: selectedCategoryId
         }
       },
       {
@@ -256,92 +264,6 @@ export default function EntryScreen({route, navigation}: Props) {
     }
   }
 
-  const handleShareStory = async () => {
-    try {
-      const htmlContent = `
-        <html>
-          <head>
-            <style>
-              @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=swap');
-              body {
-                margin: 0;
-                padding: 0;
-                font-family: 'Outfit', sans-serif;
-                background: linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.accent} 100%);
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                width: 100%;
-                height: 100%;
-                color: white;
-              }
-              .card {
-                background: rgba(255, 255, 255, 0.15);
-                backdrop-filter: blur(20px);
-                width: 80%;
-                max-width: 400px;
-                border-radius: 40px;
-                padding: 40px;
-                box-shadow: 0 20px 50px rgba(0,0,0,0.2);
-                border: 1px solid rgba(255,255,255,0.3);
-              }
-              .mood-label {
-                text-transform: uppercase;
-                letter-spacing: 2px;
-                font-size: 14px;
-                font-weight: 700;
-                opacity: 0.8;
-                margin-bottom: 10px;
-              }
-              .title {
-                font-size: 32px;
-                font-weight: 700;
-                margin-bottom: 24px;
-                line-height: 1.2;
-              }
-              .summary {
-                font-size: 20px;
-                line-height: 1.5;
-                opacity: 0.95;
-                margin-bottom: 40px;
-              }
-              .footer {
-                font-size: 16px;
-                font-weight: 700;
-                opacity: 0.6;
-              }
-              .app-name {
-                margin-top: 40px;
-                font-size: 18px;
-                font-weight: 700;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="card">
-              <div class="mood-label">${entry?.mood || 'Neutral'} Vibes</div>
-              <div class="title">${entry?.title || 'Daily Reflection'}</div>
-              <div class="summary">${entry?.summary || 'No summary available.'}</div>
-              <div class="footer">${new Date(entry?.created).toLocaleDateString()}</div>
-            </div>
-            <div class="app-name">AI Voice Diary</div>
-          </body>
-        </html>
-      `
-
-      const {uri} = await Print.printToFileAsync({
-        html: htmlContent,
-        width: 1080,
-        height: 1920 // 9:16 aspect ratio
-      })
-
-      await Sharing.shareAsync(uri)
-    } catch (error) {
-      console.error(error)
-      Alert.alert('Share Failed', 'Could not generate shareable story.')
-    }
-  }
 
   if (loading && !isProcessing) {
     return (
@@ -381,6 +303,13 @@ export default function EntryScreen({route, navigation}: Props) {
             </View>
           )}
         </View>
+
+        {/* Read Mode Category Badge */}
+        {!isEditing && entry?.expand?.category?.name ? (
+          <View style={styles.categoryBadgeContainer}>
+            <Text style={styles.categoryBadgeText}>🏷️ {entry.expand.category.name}</Text>
+          </View>
+        ) : null}
 
         <TextInput
           editable={false}
@@ -430,6 +359,56 @@ export default function EntryScreen({route, navigation}: Props) {
             )}
           </View>
         </View>
+
+        {/* Category Edit Section */}
+        {isEditing && (
+          <View style={styles.categoryEditSection}>
+            <View style={styles.categoryHeaderRow}>
+              <Text style={styles.categoryLabel}>Category</Text>
+              <Pressable onPress={() => setCategoriesModalVisible(true)} style={styles.manageBtn}>
+                <Text style={styles.manageBtnText}>+ Manage</Text>
+              </Pressable>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryChipScroll}>
+              <Pressable
+                style={[
+                  styles.categoryChip,
+                  selectedCategoryId === '' && styles.activeCategoryChip
+                ]}
+                onPress={() => setSelectedCategoryId('')}
+              >
+                <Text
+                  style={[
+                    styles.categoryChipText,
+                    selectedCategoryId === '' && styles.activeCategoryChipText
+                  ]}
+                >
+                  Uncategorized
+                </Text>
+              </Pressable>
+              
+              {categories.map((cat: any) => (
+                <Pressable
+                  key={cat.id}
+                  style={[
+                    styles.categoryChip,
+                    selectedCategoryId === cat.id && styles.activeCategoryChip
+                  ]}
+                  onPress={() => setSelectedCategoryId(cat.id)}
+                >
+                  <Text
+                    style={[
+                      styles.categoryChipText,
+                      selectedCategoryId === cat.id && styles.activeCategoryChipText
+                    ]}
+                  >
+                    {cat.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         {/* Personal Notes */}
         <View style={styles.notesSection}>
@@ -495,9 +474,12 @@ export default function EntryScreen({route, navigation}: Props) {
             <Pressable onPress={handleShare} style={[styles.actionButton, styles.shareButtonSmall]}>
               <ShareIcon size={20} color={theme.colors.primary} />
             </Pressable>
-            <Pressable onPress={handleShareStory} style={[styles.actionButton, styles.storyButton]}>
-              <Text style={styles.storyButtonText}>Story</Text>
-            </Pressable>
+            <ShareStoryButton
+              entry={entry}
+              theme={theme}
+              buttonStyle={[styles.actionButton, styles.storyButton]}
+              textStyle={styles.storyButtonText}
+            />
             <Pressable
               onPress={handleDelete}
               style={[styles.actionButton, styles.deleteButtonLarge]}
@@ -507,6 +489,11 @@ export default function EntryScreen({route, navigation}: Props) {
           </View>
         )}
       </View>
+
+      <ManageCategoriesModal
+        visible={categoriesModalVisible}
+        onClose={() => setCategoriesModalVisible(false)}
+      />
     </View>
   )
 }
@@ -784,5 +771,73 @@ const createStyles = (theme: any) =>
       color: '#FFF',
       fontSize: 16,
       fontWeight: '700'
+    },
+    categoryBadgeContainer: {
+      backgroundColor: theme.colors.surface,
+      alignSelf: 'flex-start',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 12,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    categoryBadgeText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.colors.text
+    },
+    categoryEditSection: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 20,
+      padding: 16,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    categoryHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12
+    },
+    categoryLabel: {
+      color: theme.colors.muted,
+      fontSize: 12,
+      fontWeight: '600'
+    },
+    manageBtn: {
+      paddingVertical: 4,
+      paddingHorizontal: 8
+    },
+    manageBtnText: {
+      color: theme.colors.primary,
+      fontSize: 12,
+      fontWeight: '600'
+    },
+    categoryChipScroll: {
+      flexDirection: 'row'
+    },
+    categoryChip: {
+      backgroundColor: theme.colors.background,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 12,
+      marginRight: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.border
+    },
+    activeCategoryChip: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary
+    },
+    categoryChipText: {
+      color: theme.colors.text,
+      fontSize: 14,
+      fontWeight: '500'
+    },
+    activeCategoryChipText: {
+      color: '#FFFFFF',
+      fontWeight: '600'
     }
   })
